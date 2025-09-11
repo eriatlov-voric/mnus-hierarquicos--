@@ -3,47 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mapeamento de Menus Hierárquicos</title>
+    <title>CANVAS de Mapeamento de Menus Hierárquicos</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f0f2f5;
-        }
-        .menu-item-content:hover .controls {
-            opacity: 1;
-        }
-        .controls {
-            opacity: 0;
-            transition: opacity 0.2s ease-in-out;
+        body { font-family: 'Inter', sans-serif; }
+        .placeholder {
+            background-color: rgba(59, 130, 246, 0.3);
+            border: 2px dashed rgba(59, 130, 246, 0.8);
+            border-radius: 0.5rem;
+            height: 50px;
+            margin-bottom: 0.5rem;
+            width: 100%;
         }
         .dragging {
             opacity: 0.5;
-            background: #cce7ff;
-        }
-        .placeholder {
-            height: 50px;
-            background-color: #e0e7ff;
-            border: 2px dashed #6366f1;
-            border-radius: 8px;
-            margin-bottom: 8px;
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
         }
         .fade-in {
-            animation: fadeIn 0.3s ease-out forwards;
+            animation: fadeIn 0.3s ease-out;
         }
         @keyframes fadeIn {
             from { opacity: 0; transform: scale(0.95); }
             to { opacity: 1; transform: scale(1); }
         }
-        .spinner {
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-top: 2px solid white;
+        .gemini-loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
             border-radius: 50%;
-            width: 16px;
-            height: 16px;
+            width: 20px;
+            height: 20px;
             animation: spin 1s linear infinite;
         }
         @keyframes spin {
@@ -51,19 +40,23 @@
             100% { transform: rotate(360deg); }
         }
     </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
 </head>
-<body class="p-4 sm:p-8">
+<body class="bg-gray-100 p-4 sm:p-8">
+
     <div class="max-w-4xl mx-auto">
         <!-- Cabeçalho -->
         <header class="text-center mb-8">
             <h1 class="text-4xl font-bold text-gray-800">CANVAS de Mapeamento de Menus</h1>
-            <p class="text-lg text-gray-600 mt-2">Arraste e solte para organizar, edite, adicione e exporte sua estrutura de menus.</p>
+            <p class="text-lg text-gray-500 mt-2">Arraste e solte para organizar, edite, adicione e exporte sua estrutura de menus.</p>
         </header>
 
         <!-- Controles Principais -->
         <div class="bg-white p-4 rounded-xl shadow-md mb-6 flex flex-wrap items-center justify-center gap-4">
             <button id="add-root-menu" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-sm transition-transform transform hover:scale-105 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <svg xmlns="http://www.w.3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 Adicionar Menu Principal
             </button>
             <button id="export-json" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow-sm transition-transform transform hover:scale-105 flex items-center gap-2">
@@ -82,7 +75,7 @@
         </div>
 
         <!-- Container da Árvore de Menus -->
-        <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md min-h-[400px]">
+        <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md">
             <ul id="menu-container" class="space-y-2"></ul>
         </div>
     </div>
@@ -122,7 +115,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- Modal de Confirmação de Importação -->
     <div id="import-confirm-modal" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 z-50 hidden fade-in">
         <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm">
@@ -153,18 +146,22 @@
             const importConfirmBtn = document.getElementById('import-confirm-btn');
             const importCancelBtn = document.getElementById('import-cancel-btn');
 
+
             let menuData = [];
             let editedNode = null;
             let draggedItem = null;
             let nodeToDeleteId = null;
             let dataToImport = null;
 
+            const placeholder = document.createElement('div');
+            placeholder.className = 'placeholder';
+
             // --- FUNÇÕES DE MANIPULAÇÃO DE DADOS (STATE) ---
 
             const loadFromLocalStorage = () => {
                 const data = localStorage.getItem('menuData');
                 menuData = data ? JSON.parse(data) : [];
-                render();
+                saveAndRender();
             };
 
             const saveAndRender = () => {
@@ -199,6 +196,7 @@
                 return { parent: null, index: -1, container: null };
             };
 
+
             const generateId = () => `id_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
             // --- LÓGICA DO MODAL ---
@@ -215,7 +213,7 @@
             const closeModal = () => {
                 modal.classList.add('hidden');
             };
-            
+
             const openConfirmModal = (node) => {
                 nodeToDeleteId = node.id;
                 confirmMessage.textContent = `Tem certeza que deseja excluir "${node.name}" e todos os seus sub-itens? Esta ação não pode ser desfeita.`;
@@ -226,7 +224,7 @@
                 confirmModal.classList.add('hidden');
                 nodeToDeleteId = null;
             };
-            
+
             const openImportConfirmModal = (data) => {
                 dataToImport = data;
                 importConfirmModal.classList.remove('hidden');
@@ -240,16 +238,16 @@
             const handleSave = () => {
                 const name = itemNameInput.value.trim();
                 if (!name) {
-                    alert('O nome do item não pode estar vazio.');
+                    alert('O nome do item não pode estar vazio.'); 
                     return;
                 }
 
-                if (editedNode) { // Editando
+                if (editedNode) { 
                     const node = findNodeById(menuData, editedNode.id);
                     if (node) {
                         node.name = name;
                     }
-                } else { // Adicionando
+                } else { 
                     const parentId = modal.dataset.parentId;
                     const newNode = {
                         id: generateId(),
@@ -288,7 +286,6 @@
                 const nameAndIcon = document.createElement('div');
                 nameAndIcon.className = 'flex items-center gap-2';
                 
-                // Botão de expandir/recolher ou espaçador para alinhamento
                 if (node.type === 'menu') {
                     if (node.children && node.children.length > 0) {
                         const toggleButton = document.createElement('button');
@@ -328,37 +325,34 @@
                 nameAndIcon.append(icon, nameSpan);
                 
                 const controlsDiv = document.createElement('div');
-                controlsDiv.className = 'controls flex items-center gap-1';
-
-                // Botão de Sugestão da IA
+                controlsDiv.className = 'flex items-center space-x-1';
+                
+                const geminiButton = document.createElement('button');
+                geminiButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-purple-500 hover:text-purple-700 transition"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+                geminiButton.title = "Gerar sugestões com IA";
+                geminiButton.className = "p-1 rounded-full hover:bg-gray-200";
+                geminiButton.onclick = (e) => {
+                    e.stopPropagation();
+                    generateSuggestions(node, geminiButton);
+                };
                 if (node.type === 'menu') {
-                     const suggestButton = document.createElement('button');
-                     suggestButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-purple-600 transition"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="m12 2 3.5 3.5"/><path d="M12 2 8.5 5.5"/></svg>`.replace('</svg>', '<path d="M12 2l-1.5 1.5M12 22l-1.5-1.5M2 12l1.5-1.5M22 12l-1.5 1.5" stroke-linecap="round" stroke-linejoin="round" stroke="orange" stroke-width="1.5" transform="scale(0.8) translate(3,3)"/>'); // Simula um brilho
-                     suggestButton.title = "Gerar sugestões com IA";
-                     suggestButton.className = "p-1 rounded-full hover:bg-gray-200";
-                     suggestButton.onclick = (e) => {
-                         e.stopPropagation();
-                         generateSuggestions(node, suggestButton);
-                     };
-                     controlsDiv.appendChild(suggestButton);
+                    controlsDiv.appendChild(geminiButton);
                 }
-
-                // Botão de Adicionar
+                
+                const addButton = document.createElement('button');
+                addButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-blue-600 transition"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>`;
+                addButton.title = "Adicionar sub-item";
+                addButton.className = "p-1 rounded-full hover:bg-gray-200";
+                addButton.onclick = (e) => {
+                    e.stopPropagation();
+                    editedNode = null;
+                    modal.dataset.parentId = node.id;
+                    openModal('Adicionar Sub-Item');
+                };
                 if (node.type === 'menu') {
-                    const addButton = document.createElement('button');
-                    addButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-blue-600 transition"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>`;
-                    addButton.title = "Adicionar sub-item";
-                    addButton.className = "p-1 rounded-full hover:bg-gray-200";
-                    addButton.onclick = (e) => {
-                        e.stopPropagation();
-                        editedNode = null;
-                        modal.dataset.parentId = node.id;
-                        openModal('Adicionar Sub-Item');
-                    };
                     controlsDiv.appendChild(addButton);
                 }
 
-                // Botão de Editar
                 const editButton = document.createElement('button');
                 editButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-yellow-600 transition"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
                 editButton.title = "Renomear";
@@ -369,7 +363,6 @@
                     openModal(`Editando "${node.name}"`, node.name, node.type, false);
                 };
 
-                // Botão de Excluir
                 const deleteButton = document.createElement('button');
                 deleteButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-red-600 transition"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
                 deleteButton.title = "Excluir";
@@ -385,152 +378,148 @@
 
                 if (node.type === 'menu' && node.children && node.children.length > 0 && !node.isCollapsed) {
                     const childrenUl = document.createElement('ul');
-                    childrenUl.className = 'pl-10 border-l-2 border-gray-200 ml-4';
-                    node.children.forEach(childNode => childrenUl.appendChild(createNodeElement(childNode)));
+                    childrenUl.className = 'pl-10 border-l-2 border-gray-200 ml-4 space-y-2';
                     li.appendChild(childrenUl);
+                    node.children.forEach(childNode => childrenUl.appendChild(createNodeElement(childNode)));
                 }
-                
-                // Adiciona eventos de drag and drop
-                li.addEventListener('dragstart', handleDragStart);
-                li.addEventListener('dragenter', handleDragEnter);
-                li.addEventListener('dragleave', handleDragLeave);
-                li.addEventListener('dragover', handleDragOver);
-                li.addEventListener('drop', handleDrop);
-                li.addEventListener('dragend', handleDragEnd);
-                
+
                 return li;
             };
 
             const render = () => {
                 menuContainer.innerHTML = '';
-                if (menuData.length === 0) {
-                    menuContainer.innerHTML = '<p class="text-center text-gray-500">Nenhum menu foi adicionado ainda. Comece clicando em "Adicionar Menu Principal".</p>';
-                } else {
-                    menuData.forEach(node => menuContainer.appendChild(createNodeElement(node)));
-                }
+                menuData.forEach(node => menuContainer.appendChild(createNodeElement(node)));
             };
-            
-            // --- FUNÇÕES DE DRAG AND DROP ---
+
+            // --- LÓGICA DE DRAG AND DROP (ARRASTAR E SOLTAR) ---
             function handleDragStart(e) {
-                draggedItem = this;
+                const target = e.target.closest('.menu-item');
+                if (!target) {
+                    e.preventDefault();
+                    return;
+                }
+                e.stopPropagation();
+                
+                draggedItem = target;
                 e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/html', this.innerHTML);
-                setTimeout(() => this.classList.add('dragging'), 0);
+                e.dataTransfer.setData('text/plain', draggedItem.dataset.id);
+                setTimeout(() => {
+                    if(draggedItem) draggedItem.classList.add('dragging');
+                }, 0);
             }
-            
+
             function handleDragOver(e) {
                 e.preventDefault();
-            }
+                const container = e.target.closest('ul');
+                if (!container) return;
 
-            function handleDragEnter(e) {
-                e.preventDefault();
-                const dropTarget = this.closest('.menu-item');
-                const dropTargetId = dropTarget ? dropTarget.dataset.id : null;
-                const draggedId = draggedItem.dataset.id;
-                
-                if (dropTargetId === draggedId) return;
-                
-                removePlaceholders();
-                const placeholder = document.createElement('div');
-                placeholder.className = 'placeholder';
-
-                if (dropTarget) {
-                     this.parentElement.insertBefore(placeholder, this);
-                } else if (e.target.id === 'menu-container' || e.target.parentElement.id === 'menu-container') {
-                     menuContainer.appendChild(placeholder);
+                const afterElement = getDragAfterElement(container, e.clientY);
+                if (afterElement == null) {
+                    container.appendChild(placeholder);
+                } else {
+                    container.insertBefore(placeholder, afterElement);
                 }
             }
             
-            function handleDragLeave(e) {
-                // Lógica para remover o placeholder se o mouse sair da área de drop válida
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.children].filter(child => child.classList.contains('menu-item') && !child.classList.contains('dragging'));
+
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset: offset, element: child };
+                    } else {
+                        return closest;
+                    }
+                }, { offset: Number.NEGATIVE_INFINITY }).element;
             }
             
             function handleDrop(e) {
                 e.preventDefault();
                 e.stopPropagation();
-
-                if (!draggedItem) return;
                 
-                const placeholder = document.querySelector('.placeholder');
-                if (!placeholder) return;
+                if (!document.body.contains(placeholder)) {
+                    handleDragEnd();
+                    return;
+                }
 
-                const draggedId = draggedItem.dataset.id;
-                const sourceInfo = findParentAndIndex(menuData, draggedId);
-                if (!sourceInfo.container) return;
+                const parentUl = placeholder.parentElement;
+                let targetContainer;
+                let dropTargetNode = null; 
 
-                let targetInfo;
-                const nextEl = placeholder.nextElementSibling;
-                const prevEl = placeholder.previousElementSibling;
-
-                if (nextEl && nextEl.classList.contains('menu-item')) {
-                    const dropId = nextEl.dataset.id;
-                    targetInfo = findParentAndIndex(menuData, dropId);
-                } else if (prevEl && prevEl.classList.contains('menu-item')) {
-                    const dropId = prevEl.dataset.id;
-                    targetInfo = findParentAndIndex(menuData, dropId);
-                    targetInfo.index = targetInfo.index + 1;
+                if (parentUl.id === 'menu-container') {
+                    targetContainer = menuData;
                 } else {
-                    const parentUl = placeholder.parentElement;
-                    if (parentUl.id === 'menu-container' || (parentUl.parentElement && parentUl.parentElement.id === 'menu-container')) {
-                        targetInfo = { container: menuData, index: 0 };
-                    } else {
-                        const parentLi = parentUl.closest('.menu-item');
-                        const parentId = parentLi.dataset.id;
-                        const parentNode = findNodeById(menuData, parentId);
-                        if (parentNode && parentNode.type === 'menu') {
-                            targetInfo = { container: parentNode.children, index: 0 };
-                        } else {
-                            return;
+                    const parentLi = parentUl.closest('li.menu-item');
+                    if (parentLi) {
+                        const parentNodeData = findNodeById(menuData, parentLi.dataset.id);
+                        if (parentNodeData && parentNodeData.type === 'menu') {
+                            targetContainer = parentNodeData.children;
+                            dropTargetNode = parentNodeData;
                         }
                     }
                 }
 
-                if (!targetInfo || typeof targetInfo.index === 'undefined') return;
+                if (!targetContainer) {
+                    handleDragEnd();
+                    return;
+                }
 
-                const [itemToMove] = sourceInfo.container.slice(sourceInfo.index, sourceInfo.index + 1);
-                const dropTargetLi = nextEl || prevEl;
-                if (dropTargetLi) {
-                    const dropTargetNode = findNodeById(menuData, dropTargetLi.dataset.id);
-                    if (isDescendant(itemToMove, dropTargetNode)) {
-                        console.warn("Ação prevenida: não é possível mover um item 'pai' para dentro de um 'filho'.");
-                        handleDragEnd();
-                        return;
+                let targetIndex = 0;
+                for (const child of parentUl.children) {
+                    if (child === placeholder) break;
+                    if (child.classList.contains('menu-item')) {
+                        targetIndex++;
                     }
                 }
 
-                sourceInfo.container.splice(sourceInfo.index, 1);
+                const draggedId = draggedItem.dataset.id;
+                const sourceInfo = findParentAndIndex(menuData, draggedId);
+                if (!sourceInfo.container) {
+                    handleDragEnd();
+                    return;
+                }
+                const [itemToMove] = sourceInfo.container.splice(sourceInfo.index, 1);
+
+                if (isDescendant(itemToMove, dropTargetNode)) {
+                    sourceInfo.container.splice(sourceInfo.index, 0, itemToMove);
+                    saveAndRender();
+                    return;
+                }
                 
-                if (sourceInfo.container === targetInfo.container && sourceInfo.index < targetInfo.index) {
-                    targetInfo.index--;
+                if (sourceInfo.container === targetContainer && sourceInfo.index < targetIndex) {
+                    targetIndex--;
                 }
 
-                targetInfo.container.splice(targetInfo.index, 0, itemToMove);
-
+                targetContainer.splice(targetIndex, 0, itemToMove);
+                
                 saveAndRender();
             }
 
             function handleDragEnd(e) {
-                if(draggedItem) {
+                if (draggedItem) {
                     draggedItem.classList.remove('dragging');
                 }
-                removePlaceholders();
+                if (placeholder.parentNode) {
+                    placeholder.parentNode.removeChild(placeholder);
+                }
                 draggedItem = null;
             }
             
-            function removePlaceholders() {
-                 document.querySelectorAll('.placeholder').forEach(p => p.remove());
-            }
-
-            function isDescendant(parent, potentialDescendant) {
-                if (!parent || !parent.children || parent.children.length === 0 || !potentialDescendant) {
+            function isDescendant(parent, nodeToFind) {
+                if (!nodeToFind) {
+                    return false;
+                }
+                if (parent.id === nodeToFind.id) {
+                    return true;
+                }
+                if (!parent.children) {
                     return false;
                 }
 
                 for (const child of parent.children) {
-                    if (child.id === potentialDescendant.id) {
-                        return true;
-                    }
-                    if (isDescendant(child, potentialDescendant)) {
+                    if (child.id === nodeToFind.id || isDescendant(child, nodeToFind)) {
                         return true;
                     }
                 }
@@ -542,7 +531,7 @@
                 let markdownString = '';
 
                 nodes.forEach(node => {
-                    const headingLevel = Math.min(level + 1, 6);
+                    const headingLevel = Math.min(level + 1, 6); 
                     const prefix = '#'.repeat(headingLevel);
                     
                     const formattedName = node.type === 'menu' ? `**${node.name}**` : node.name;
@@ -559,19 +548,19 @@
             // --- LÓGICA DA API GEMINI ---
             async function generateSuggestions(parentNode, buttonElement) {
                 const originalContent = buttonElement.innerHTML;
-                buttonElement.innerHTML = '<div class="spinner"></div>';
+                buttonElement.innerHTML = '<div class="gemini-loader"></div>';
                 buttonElement.disabled = true;
 
                 const apiKey = ""; 
                 const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
-                
-                const prompt = `Para um menu de software chamado "${parentNode.name}", sugira 5 sub-itens relevantes. Responda APENAS com uma lista JSON de objetos. Cada objeto deve ter duas chaves: "name" (string) e "type" (string, que pode ser "menu" ou "option"). Não inclua nenhuma explicação ou texto introdutório, apenas o JSON. Exemplo de formato: [{"name": "Sub-item 1", "type": "option"}, {"name": "Sub-item 2", "type": "menu"}]`;
-                
+
+                const systemPrompt = "Você é um especialista em UX/UI. Sua tarefa é sugerir sub-itens para um menu de software, baseado no nome do menu pai. Retorne uma lista de até 5 sugestões. Cada sugestão deve ser um objeto JSON com 'name' (string) e 'type' ('menu' ou 'option'). Responda apenas com o array JSON, sem nenhum texto adicional.";
+                const userQuery = `Gere sub-itens para um menu chamado "${parentNode.name}".`;
+
                 const payload = {
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                    }
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: { responseMimeType: "application/json" }
                 };
 
                 try {
@@ -586,27 +575,27 @@
                     }
 
                     const result = await response.json();
-                    const textResponse = result.candidates[0].content.parts[0].text;
-                    const suggestions = JSON.parse(textResponse);
-                    
-                    if (Array.isArray(suggestions)) {
-                        suggestions.forEach(suggestion => {
-                            if (suggestion.name && suggestion.type) {
-                                const newNode = {
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (text) {
+                        const suggestions = JSON.parse(text);
+                        const parent = findNodeById(menuData, parentNode.id);
+                        if (parent && parent.type === 'menu') {
+                            suggestions.forEach(s => {
+                                parent.children.push({
                                     id: generateId(),
-                                    name: suggestion.name,
-                                    type: suggestion.type,
-                                    children: suggestion.type === 'menu' ? [] : undefined,
+                                    name: s.name,
+                                    type: s.type,
+                                    children: s.type === 'menu' ? [] : undefined,
                                     isCollapsed: false
-                                };
-                                parentNode.children.push(newNode);
-                            }
-                        });
-                        saveAndRender();
+                                });
+                            });
+                            saveAndRender();
+                        }
                     }
                 } catch (error) {
                     console.error("Erro ao gerar sugestões:", error);
-                    alert("Não foi possível obter sugestões da IA. Verifique o console para mais detalhes.");
+                    alert("Não foi possível gerar sugestões no momento.");
                 } finally {
                     buttonElement.innerHTML = originalContent;
                     buttonElement.disabled = false;
@@ -615,6 +604,11 @@
 
 
             // --- EVENT LISTENERS GLOBAIS ---
+            document.addEventListener('dragstart', handleDragStart);
+            document.addEventListener('dragend', handleDragEnd);
+            document.addEventListener('dragover', handleDragOver);
+            document.addEventListener('drop', handleDrop);
+
 
             document.getElementById('add-root-menu').addEventListener('click', () => {
                 editedNode = null;
@@ -646,7 +640,7 @@
             confirmModal.addEventListener('click', (e) => {
                 if (e.target === confirmModal) closeConfirmModal();
             });
-            
+
             importConfirmBtn.addEventListener('click', () => {
                 if(dataToImport) {
                     menuData = dataToImport;
@@ -659,6 +653,7 @@
                 if(e.target === importConfirmModal) closeImportConfirmModal();
             });
 
+
             // Exportar e Importar
             document.getElementById('export-json').addEventListener('click', () => {
                 const dataStr = JSON.stringify(menuData, null, 2);
@@ -669,7 +664,7 @@
                 linkElement.setAttribute('download', exportFileDefaultName);
                 linkElement.click();
             });
-            
+
             document.getElementById('export-md').addEventListener('click', () => {
                 const markdownContent = convertToMarkdown(menuData);
                 if (!markdownContent) {
@@ -687,7 +682,7 @@
             document.getElementById('import-json').addEventListener('change', (event) => {
                 const file = event.target.files[0];
                 if (!file) return;
-                
+
                 const reader = new FileReader();
                 reader.onload = (e) => {
                     try {
@@ -702,9 +697,10 @@
                     }
                 };
                 reader.readAsText(file);
-                event.target.value = ''; // Limpa o input para permitir importar o mesmo arquivo novamente
+                event.target.value = '';
             });
 
+            // Inicialização
             loadFromLocalStorage();
         });
     </script>
